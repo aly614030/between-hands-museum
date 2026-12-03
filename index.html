@@ -63,6 +63,16 @@ dialog{margin:auto;background:#20241eee;color:var(--ink);border:1px solid #d2ad6
 .timeline-preview h3{font:700 24px var(--serif);margin:12px 0 5px}
 @media(max-width:700px){.timeline-layout{display:flex;flex-direction:column;gap:12px}.timeline-rail,.timeline-preview{width:100%}.timeline-preview{padding:12px 0 0;border-left:0;border-top:1px solid var(--line)}.rail-stop{padding-left:3px;gap:3px 6px}.rail-stop strong{font-size:16px}.rail-stop span,.rail-stop small{font-size:12px}}
 
+.cassino-lesson{border-left:2px solid var(--gold);background:#dcc07d12;padding:12px 14px;margin:16px 0 9px}
+.cassino-lesson strong{color:var(--gold)}
+#panel-body .cassino-lesson p{margin:4px 0 0;color:var(--ink)}
+#panel-body .cassino-match{min-height:1.5em;margin:10px 0 0;color:var(--gold);font-size:14px}
+.playing-card.suggested{outline:2px dashed var(--gold);outline-offset:2px}
+.playing-card.suggested[aria-pressed=true]{outline-style:solid}
+[data-panel=cassino] .game-heading{margin:10px 0}
+[data-panel=cassino] .game-status:empty,[data-panel=cassino] .cassino-match:empty{display:none}
+[data-panel=cassino] .panel-actions{margin-top:10px}
+
 </style>
 </head>
 <body>
@@ -150,6 +160,30 @@ const periodRoom = 'https://www.metmuseum.org/about-the-met/collection-areas/the
 const deckPath = () => images.deck;
 const silverPath = i => images.silver[i];
 
+const imageRecords=[34656,25131,26474,2189904,460323,1545354,1864598,2572033,2504174,767990,1987115,913468,1483215,1891866,2071321,755151,1947466,1863849,758161,758162];
+function museumOriginal(id){
+  return `https://collectionapi.metmuseum.org/api/collection/v1/iiif/${exhibits[id-1].met}/${imageRecords[id-1]}/main-image`;
+}
+function exhibitPreview(id){
+  if(id===6)return deckPath();
+  if(id===9)return silverPath(1);
+  return imagePath(id);
+}
+function exhibitHiRes(id){
+  if([1,4,6,9,13].includes(id))return exhibitPreview(id);
+  return museumOriginal(id);
+}
+function loadExhibitImage(image,id){
+  const preview=exhibitPreview(id),source=exhibitHiRes(id);
+  image.src=preview;
+  if(source===preview||location.protocol==='file:')return;
+  const original=new Image();
+  original.onload=()=>{
+    if(Math.max(original.naturalWidth,original.naturalHeight)>600)image.src=source;
+  };
+  original.src=source;
+}
+
 const routeNotes = [
   {title:'沿着一场牌局走',lines:['先看牌桌摆在哪里。再看牌用什么做、谁能坐下来，','最后去看一场本来用来消遣的游戏，怎么会变成较量。'],next:'推开客厅的门，从一张桌子和几把椅子看起。'},
   {title:'摆一桌牌，要留几个位置？',lines:['把牌桌和座椅放回同一个空间，才看得见客人怎么围坐。','从纽约家宅走向法国宫廷，陈设也随着来客与礼仪改变。'],next:'下一厅把视线从整间客厅收回到桌面。'},
@@ -157,6 +191,12 @@ const routeNotes = [
   {title:'看看没有坐下的人',lines:['先辨认牌桌上的玩家，再沿着目光看向房间的边缘。','同一幅画里，闲暇、待客和服务劳动占据了不同位置。'],next:'下一厅转向输赢和讽刺，看看经验和身份怎样影响一局牌。'},
   {title:'一局牌，输赢有多重？',lines:['画里的赌注有时很小，人物的神态和反应却被刻意放大。','让《如何拔鹅毛》里的年轻军官，带你看看游戏中的经验差距。'],next:'到尾厅用复制牌亲自试一回合。'},
   {title:'轮到你出牌了',lines:['玩一局，再想想一位客人、一名制牌人和一位输家，','会怎样记住同一晚的牌局。'],next:'可以回到任一展厅，重新看看刚才忽略的人或物。'}
+];
+
+const closingText=[
+  '牌局从摆桌开始。桌椅安排了谁能就近坐下，谁要站在房间边上。画里的玩家享受闲暇，壁炉边和桌旁的服务劳动也在维持这场相聚。',
+  '牌面同样记下了人的选择。手绘花色沿用狩猎的图案，印刷让一页纸能制成许多张牌。到了银鎏金纸牌，连材料和工艺也在展示主人的财力与趣味。',
+  '入座的人遵守同一套规则，却有不同的经验和承担输赢的能力。离开展厅前，不妨再打一局，想想今天的游戏桌旁，谁能坐下来，谁又容易被忽略。'
 ];
 
 const characters = [
@@ -180,7 +220,7 @@ const detailNotes = {
   19:[['桌前的年轻人','先辨认穿军装的年轻玩家，看看他的表情和姿态。',.40,.54,1.7],['对手与围观者','比较其他玩家的视线与动作。版画题名里的“拔鹅毛”讽刺以经验占便宜。',.68,.52,1.7]]
 };
 
-return {rooms,outfits,exhibits,imagePath,metLink,periodRoom,deckPath,silverPath,routeNotes,characters,detailNotes};
+return {rooms,outfits,exhibits,imagePath,metLink,periodRoom,deckPath,silverPath,museumOriginal,exhibitPreview,exhibitHiRes,loadExhibitImage,routeNotes,closingText,characters,detailNotes};
 })();
 const Games = (() => {
 
@@ -303,46 +343,105 @@ function memoryGame(parent,onComplete){
   heading.append(button('重新洗牌','quiet',reset));reset();
 }
 
+const lessons=[
+  {title:'数字相加收牌',hand:['♣',8],table:[['♥',5],['♠',3],['♦',4]],steps:'先点下面的 ♣8，再点桌上的 ♥5 和 ♠3，最后点「收走所选牌」。5 + 3 = 8，三张牌都归你。',success:'你收走了桌上的 5 和 3，打出的 8 也进了你的得分牌堆。'},
+  {title:'人头牌认同点',hand:['♥',12],table:[['♠',12],['♣',10],['♦',2]],steps:'点手里的 ♥Q，再点桌上的 ♠Q，收走这两张牌。J、Q、K 只认同样的字母，Q 不能拿 10 和 2。',success:'你用 Q 收走了桌上的 Q。花色不同也可以。'},
+  {title:'凑不上就放牌',hand:['♦',7],table:[['♣',2],['♥',4],['♠',13]],steps:'选手里的 ♦7。桌上的牌凑不出 7，点「放到桌上」。这张 7 下一回合也可能被对手收走。',success:'你把 7 放到了桌面。现在可以和电脑打一局。',discard:true}
+];
+const lessonCard=([suit,rank])=>({suit,rank,id:`${suit}${rank}`});
+
 function cassinoGame(parent,onComplete){
-  parent.innerHTML='<p class="lead">你和一位电脑玩家轮流出牌，试着从桌面捕获更多的牌。</p><p>数字牌可以捕获同点牌，或捕获一组点数相加相等的数字牌。A 算 1。J、Q、K 只能捕获一张同点牌。</p><div class="game-heading"></div><div class="felt"><div class="game-label">桌上的牌</div><div class="game-row" data-cards="table"></div><div class="game-label">你的手牌</div><div class="game-row" data-cards="hand"></div></div><div class="panel-actions"></div><p class="game-status" role="status"></p><details class="rules"><summary>计分与玩法来源</summary>双方各拿 4 张手牌，用完发下一轮。全副牌用完后，最后一次成功捕获的玩家收走桌上的余牌。牌最多得 3 分、黑桃最多得 1 分，若相同则该项无人得分。每张 A 得 1 分，♦10 得 2 分，♠2 得 1 分。此处是课堂体验版，每次只捕获一组，不设筑牌和多局累计。<p><a href="https://www.pagat.com/fishing/casino.html" target="_blank" rel="noopener">查阅完整 Casino 规则</a></p></details>';
+  parent.innerHTML='<p class="lead">每回合打出一张手牌。能配对就把桌面的牌连同出牌一起收走，凑不上就把手牌留到桌面。</p><div class="cassino-lesson"><strong></strong><p></p></div><div class="game-heading"></div><div class="felt"><div class="game-label">桌面可收的牌</div><div class="game-row" data-cards="table"></div><div class="game-label">你的手牌 · 先从这里选一张</div><div class="game-row" data-cards="hand"></div></div><p class="cassino-match" aria-live="polite"></p><div class="panel-actions"></div><p class="game-status" role="status"></p><details class="rules"><summary>一局怎么结束、怎么计分</summary><p>你和对手各拿 4 张，轮流打出一张。打完手牌再发 4 张，全副牌用完才结算。最后一次收牌的人拿走桌上余牌。</p><p>收走的牌最多得 3 分，黑桃最多得 1 分。数量相同则该项都不得分。每张 A 得 1 分，♦10 得 2 分，♠2 得 1 分。总分较高的一方获胜。</p><p>展览体验采用一副牌结输赢。每次只能收一组。<a href="https://www.pagat.com/fishing/casino.html" target="_blank" rel="noopener">查看传统 Casino 规则</a></p></details>';
   const status=parent.querySelector('.game-status'),table=parent.querySelector('[data-cards="table"]'),hand=parent.querySelector('[data-cards="hand"]'),actions=parent.querySelector('.panel-actions'),heading=parent.querySelector('.game-heading');
-  const tally=line('');heading.append(tally);
-  let state,played,selected;
-  const capture=button('捕获所选牌','gold',()=>turn([...selected]));
-  const discard=button('把手牌留在桌上','quiet',()=>turn([]));
-  actions.append(capture,discard);heading.append(button('重新发牌','quiet',reset));
-  function render(place,card,checked,fn){
-    const name=cardLabel(card),b=button(name,`playing-card${/[♥♦]/.test(card.suit)?' red':''}`,fn);
-    b.setAttribute('aria-pressed',String(checked));b.dataset.card=card.id;place.append(b);
+  const lesson=parent.querySelector('.cassino-lesson'),match=parent.querySelector('.cassino-match'),tally=line('');
+  heading.append(tally);
+  let state,played,selected=new Set(),chapter=0,inPractice=true,finishedStep=false,showHints=false;
+  const capture=button('收走所选牌','gold',()=>turn(true));
+  const discard=button('放到桌上','quiet',()=>turn(false));
+  const next=button('下一步','gold',()=>chapter+1===lessons.length?startGame():startLesson(chapter+1));
+  const switchMode=button('跳过练习，直接对局','quiet',()=>inPractice?startGame():startLesson(0));
+  const restart=button('重新发牌','quiet',startGame);
+  const hint=button('提示能收哪组','quiet',()=>{showHints=!showHints;draw();});
+  actions.append(capture,discard,next);heading.append(switchMode,restart,hint);
+  function render(place,card,checked,suggested,fn){
+    const b=button(cardLabel(card),`playing-card${/[♥♦]/.test(card.suit)?' red':''}`,fn);
+    b.setAttribute('aria-pressed',String(checked));b.dataset.card=card.id;
+    if(suggested)b.classList.add('suggested');
+    place.append(b);
+  }
+  function clearSelection(){played=null;selected.clear();showHints=false;}
+  function startLesson(index){
+    chapter=index;inPractice=true;finishedStep=false;clearSelection();status.textContent='';
+    const example=lessons[index];
+    state={table:example.table.map(lessonCard),hands:[[lessonCard(example.hand)]],ended:false};draw();
+  }
+  function startGame(){
+    state=startCassino();inPractice=false;finishedStep=false;clearSelection();status.textContent='正式对局开始。先选一张手牌。';draw();
   }
   function draw(focus){
-    tally.textContent=`你捕获 ${state.taken[0].length} 张 · 对手 ${state.taken[1].length} 张 · 待发 ${state.deck.length} 张`;
+    const stopped=state.ended||finishedStep,card=state.hands[0].find(c=>c.id===played);
+    const chosen=state.table.filter(c=>selected.has(c.id)),canTake=canCapture(card,chosen);
+    const suggested=showHints&&card&&!stopped?opponentSelection([card],state.table)[1]:[];
+    const suggestedIds=new Set(suggested.map(c=>c.id));
+    lesson.hidden=!inPractice;
+    if(inPractice){lesson.querySelector('strong').textContent=`练习 ${chapter+1} / 3 · ${lessons[chapter].title}`;lesson.querySelector('p').textContent=lessons[chapter].steps;}
+    tally.textContent=inPractice?'跟着提示出一张牌':`你收走 ${state.taken[0].length} 张 · 亨利收走 ${state.taken[1].length} 张 · 还剩 ${state.deck.length} 张待发`;
+    switchMode.textContent=inPractice?'跳过练习，直接对局':'重看三步练习';
+    restart.hidden=inPractice;hint.hidden=inPractice||stopped;hint.disabled=!card;
     table.replaceChildren();hand.replaceChildren();
-    for(const card of state.table)render(table,card,selected.has(card.id),()=>{if(state.ended)return;selected.has(card.id)?selected.delete(card.id):selected.add(card.id);draw(card.id);});
-    for(const card of state.hands[0])render(hand,card,played===card.id,()=>{played=played===card.id?null:card.id;draw(card.id);});
-    if(!state.table.length)table.append(line('桌面已清空。'));if(!state.hands[0].length)hand.append(line('本局发牌结束。'));
-    capture.disabled=state.ended||!canCapture(state.hands[0].find(c=>c.id===played),state.table.filter(c=>selected.has(c.id)));
-    discard.disabled=state.ended||!played;actions.hidden=state.ended;
+    for(const item of state.table)render(table,item,selected.has(item.id),suggestedIds.has(item.id),()=>{
+      if(stopped)return;
+      if(!card){match.textContent='先从下方选一张手牌，再挑桌面的牌。';return;}
+      selected.has(item.id)?selected.delete(item.id):selected.add(item.id);draw(item.id);
+    });
+    for(const item of state.hands[0])render(hand,item,item.id===played,false,()=>{
+      if(stopped)return;
+      played=played===item.id?null:item.id;selected.clear();draw(item.id);
+    });
+    if(!state.table.length)table.append(line('桌面已清空。'));
+    if(!state.hands[0].length)hand.append(line('手牌已打出。'));
+    capture.disabled=stopped||!canTake||Boolean(inPractice&&lessons[chapter].discard);
+    discard.disabled=stopped||!card||Boolean(inPractice&&!lessons[chapter].discard);
+    capture.hidden=discard.hidden=stopped;next.hidden=!inPractice||!finishedStep;
+    next.textContent=chapter+1===lessons.length?'开始正式对局':'下一步练习';
+    match.textContent='';
+    if(!stopped){
+      if(!card)match.textContent='先选一张手牌。';
+      else if(!chosen.length)match.textContent=showHints&&!suggested.length?'目前没有能收走的一组牌，可以把手牌放到桌上。':'点选桌面上要收的牌，也可以直接把手牌放到桌上。';
+      else if(chosen.every(c=>c.rank<=10)&&card.rank<=10){
+        const numbers=chosen.map(c=>c.rank),total=numbers.reduce((sum,value)=>sum+value,0);
+        match.textContent=`桌上所选 ${numbers.join(' + ')}${numbers.length>1?` = ${total}`:''}，手牌 ${card.rank}。${canTake?'可以收牌。':'点数还不相等。'}`;
+      }else match.textContent=canTake?'字母相同，可以收牌。':'J、Q、K 只能收走一张相同字母的牌。';
+    }
     if(focus)[...parent.querySelectorAll('[data-card]')].find(b=>b.dataset.card===focus)?.focus({preventScroll:true});
   }
-  function turn(ids){
-    const result=cassinoTurn(state,played,ids);if(!result)return;
-    const {opponent,picked,capture}=result;
+  function turn(take){
+    const card=state.hands[0].find(c=>c.id===played);
+    const chosen=take?state.table.filter(c=>selected.has(c.id)):[];
+    if(!card||state.ended||finishedStep||take&&!canCapture(card,chosen))return;
+    if(inPractice){
+      play(state,0,card,[]);
+      if(take){const caught=new Set([card.id,...chosen.map(c=>c.id)]);state.table=state.table.filter(c=>!caught.has(c.id));}
+      finishedStep=true;status.textContent=lessons[chapter].success;clearSelection();draw();next.focus();return;
+    }
+    const result=cassinoTurn(state,played,chosen.map(c=>c.id));if(!result)return;
     if(state.ended){
       const [mine,theirs]=cassinoScores(state);
-      status.textContent=`你得 ${mine} 分，对手得 ${theirs} 分。${mine===theirs?'本局打平。':mine>theirs?'你赢了这局。':'对手赢了这局。'}`;
+      status.textContent=`你得 ${mine} 分，亨利得 ${theirs} 分。${mine===theirs?'本局打平。':mine>theirs?'你赢了这局。':'亨利赢了这局。'}`;
       onComplete();
-    }else status.textContent=`${capture.length?`你捕获了 ${capture.length} 张牌。`:'你往桌上放了一张牌。'} 对手打出 ${cardLabel(opponent)}${picked.length?`，捕获 ${picked.map(cardLabel).join('、')}。`:'，留在桌上。'}`;
-    played=null;selected.clear();draw();
+    }else{
+      const move=take?`你用 ${cardLabel(card)} 收走 ${chosen.map(cardLabel).join('、')}。`:`你把 ${cardLabel(card)} 放到了桌面。`;
+      status.textContent=`${move} 亨利打出 ${cardLabel(result.opponent)}${result.picked.length?`，收走 ${result.picked.map(cardLabel).join('、')}。`:'，留在桌上。'}`;
+    }
+    clearSelection();draw();
   }
-  function reset(){state=startCassino();played=null;selected=new Set();status.textContent='请选择一张手牌，开始你的回合。';draw();}
-  reset();
+  startLesson(0);
 }
 
 return {startCassino,canCapture,cassinoTurn,cassinoScores,memoryGame,cassinoGame};
 })();
 const Inspect = (() => {
-const {deckPath,detailNotes,imagePath,silverPath}=Exhibition;
+const {deckPath,detailNotes,loadExhibitImage,silverPath}=Exhibition;
 
 const suits=['猎犬牵绳','犬项圈','捕猎套索','猎号'];
 const ranks=['王','后','侍从','10','9','8','7','6','5','4','3','2','1'];
@@ -418,8 +517,9 @@ function mountImageInspector(parent,item){
   const readout=zoomControls.querySelector('span'),message=parent.querySelector('.detail-note');
   const notes=detailNotes[item.id]??[];
   let zoom=1,x=.5,y=.5,pointer=null;
-  image.alt=`${item.name}，大都会艺术博物馆馆藏原图`;image.src=imagePath(item.id);
-  image.addEventListener('error',()=>{stage.textContent='请打开馆藏原页查看图像。';});
+  image.alt=`${item.name}，大都会艺术博物馆馆藏原图`;
+  image.addEventListener('error',()=>{stage.textContent='请打开馆藏原页查看图像。';},{once:true});
+  loadExhibitImage(image,item.id);
   function render(){
     image.style.setProperty('--image-zoom',zoom);
     image.style.setProperty('--image-x',`${(0.5-x)*(zoom-1)*100}%`);
@@ -450,7 +550,7 @@ function mountImageInspector(parent,item){
 return {inspectDeck,mountImageInspector};
 })();
 const World = (() => {
-const T=Three; const {rooms,outfits,exhibits,imagePath,deckPath,silverPath,routeNotes,characters}=Exhibition;
+const T=Three; const {rooms,outfits,exhibits,exhibitPreview,exhibitHiRes,routeNotes,characters,closingText}=Exhibition;
 
 const woodColors = [0x5f3823,0x3b2116,0x9a632e];
 const v = (x,y,z) => new T.Vector3(x,y,z);
@@ -528,14 +628,24 @@ function wovenTexture(main, border, detail) {
   for(const x of [102,410])for(const y of [94,306])rosette(x,y,36);
   return texture(c);
 }
-function inscription(lines,{small=false}={}) {
-  const c=canvas(960,small?290:544),ctx=c.getContext('2d');
-  const grad=ctx.createLinearGradient(0,0,960,c.height);grad.addColorStop(0,'#e3d4ae');grad.addColorStop(1,'#c0aa7d');
-  ctx.fillStyle=grad;ctx.fillRect(0,0,960,c.height);
-  ctx.lineWidth=2;ctx.strokeStyle='#806749';ctx.strokeRect(21,21,918,c.height-42);
+const sans='"Microsoft YaHei", "PingFang SC", sans-serif';
+const serif='STSong, SimSun, Georgia, serif';
+function fittedText(ctx,value,x,y,size,maxWidth,weight,font){
+  ctx.font=`${weight} ${size}px ${font}`;
+  const measured=ctx.measureText(value).width;
+  if(measured>maxWidth)ctx.font=`${weight} ${Math.floor(size*maxWidth/measured)}px ${font}`;
+  ctx.fillText(value,x,y,maxWidth);
+}
+function inscription(lines,w,h) {
+  const c=canvas(1280,Math.round(1280*h/w)),ctx=c.getContext('2d');
+  const {width,height}=c, pad=height*.11;
+  ctx.fillStyle='#d7c7a6';ctx.fillRect(0,0,width,height);
+  ctx.lineWidth=Math.max(1,height*.012);ctx.strokeStyle='#907549';ctx.strokeRect(pad,pad,width-2*pad,height-2*pad);
   ctx.textAlign='center';ctx.textBaseline='middle';
-  const space=small?53:72, first=(c.height-(lines.length-1)*space)/2;
-  lines.forEach((line,i)=>{ctx.fillStyle=i===0?'#35291c':'#564530';ctx.font=`${i===0?'bold ':''}${i===0?(small?70:91):(small?42:44)}px STSong, SimSun, Georgia, serif`;ctx.fillText(line,480,first+space*i,870);});
+  ctx.fillStyle='#291f16';fittedText(ctx,lines[0],width/2,height*(lines.length>1?.37:.51),height*(lines.length>1?.36:.52),width-4*pad,'700',sans);
+  if(lines[1]){
+    ctx.fillStyle='#453425';fittedText(ctx,lines[1],width/2,height*.74,height*.23,width-4*pad,'500',sans);
+  }
   return new T.MeshBasicMaterial({map:texture(c)});
 }
 function plane(g,x,y,z,w,h,m) {return shape(g,new T.PlaneGeometry(1,1),m,x,y,z,w,h,1);}
@@ -555,29 +665,63 @@ const lampMaterial=new T.MeshBasicMaterial({color:0xffdb98});
 const photoLoader=new T.TextureLoader();
 const photos=new Map();
 
-function photo(g,id,x,y,z,width,height,url=imagePath(id)) {
+function loadPhoto(url){
+  if(!photos.has(url))photos.set(url,new Promise(resolve=>photoLoader.load(url,m=>{m.colorSpace=T.SRGBColorSpace;m.anisotropy=8;resolve(m);},undefined,()=>resolve(null))));
+  return photos.get(url);
+}
+function photo(g,id,x,y,z,width,height) {
   const panel=plane(g,x,y,z,width,height,new T.MeshStandardMaterial({color:0xe1d1ad,roughness:.86,emissive:0x5a4d36,emissiveIntensity:.24}));
   const fit=map=>{
     const ratio=map.image.width/map.image.height;
     panel.scale.x=Math.min(width,height*ratio);panel.scale.y=Math.min(height,width/ratio);
     panel.material.map=map;panel.material.color.set(0xffffff);panel.material.needsUpdate=true;
   };
-  if(!photos.has(url))photos.set(url,new Promise(resolve=>photoLoader.load(url,m=>{m.colorSpace=T.SRGBColorSpace;m.anisotropy=4;resolve(m);},undefined,()=>resolve(null))));
-  photos.get(url).then(m=>{if(m)fit(m);});
+  const preview=exhibitPreview(id),original=exhibitHiRes(id);
+  let upgraded=false;
+  loadPhoto(preview).then(m=>{if(m&&!upgraded)fit(m);});
+  if(original!==preview&&/^https?:$/.test(window.location?.protocol??'')){
+    loadPhoto(original).then(m=>{if(m&&Math.max(m.image.width,m.image.height)>600){upgraded=true;fit(m);}});
+  }
   return panel;
 }
-function panelSign(g,x,y,z,yaw,w,h,lines,small=false) {
+function panelSign(g,x,y,z,yaw,w,h,lines) {
   const p=group(g,x,y,z,yaw);
-  box(p,0,0,0,w+.022,h+.022,.028,trim);plane(p,0,0,.017,w,h,inscription(lines,{small}));
+  box(p,0,0,.015,w+.018,h+.018,.026,trim);plane(p,0,0,.030,w,h,inscription(lines,w,h));
   return p;
 }
-function wallCopy(g,x,y,z,yaw,w,h,kicker,title,lines,{dark=false}={}) {
-  const c=canvas(1360,600),ctx=c.getContext('2d');
-  ctx.fillStyle=dark?'#705137':'#e5c791';ctx.font='38px STSong, SimSun, Georgia, serif';ctx.fillText(kicker,45,73,1260);
-  ctx.fillStyle=dark?'#33241d':'#f5ead1';ctx.font='bold 110px STSong, SimSun, Georgia, serif';ctx.fillText(title,40,204,1260);
-  ctx.fillStyle=dark?'#927047':'#d1ab69';ctx.fillRect(44,249,235,3);
-  ctx.fillStyle=dark?'#48352a':'#eadbbe';ctx.font='48px STSong, SimSun, Georgia, serif';
-  lines.forEach((line,i)=>ctx.fillText(line,45,333+i*71,1260));
+function wrappedRows(ctx,text,maxWidth){
+  const rows=[];let line='';
+  for(const char of text){
+    if(line&&ctx.measureText(line+char).width>maxWidth){
+      if(/[，。；、！？）]/.test(char))line+=char;
+      else{rows.push(line);line=char;continue;}
+      rows.push(line);line='';
+    }else line+=char;
+  }
+  if(line)rows.push(line);
+  return rows;
+}
+function wallCopy(g,x,y,z,yaw,w,h,kicker,title,paragraphs,{dark=false}={}) {
+  const density=500,c=canvas(Math.round(w*density),Math.round(h*density)),ctx=c.getContext('2d');
+  const mx=Math.round(c.width*.07), available=c.width-mx*2;
+  const headerY=Math.round(c.height*.15),titleY=Math.round(c.height*.27),ruleY=Math.round(c.height*.32),bodyTop=Math.round(c.height*.40);
+  ctx.fillStyle=dark?'#60442e':'#e5c791';fittedText(ctx,kicker,mx,headerY,Math.round(c.height*.066),available,'600',sans);
+  ctx.fillStyle=dark?'#33241d':'#fff1d0';fittedText(ctx,title,mx,titleY,Math.round(c.height*.126),available,'700',serif);
+  ctx.fillStyle=dark?'#927047':'#d1ab69';ctx.fillRect(mx,ruleY,Math.min(120,available*.25),3);
+  let size=Math.max(23,Math.min(52,Math.round(c.height*.074))),rows;
+  do{
+    ctx.font=`500 ${size}px ${sans}`;
+    rows=paragraphs.map(p=>wrappedRows(ctx,p,available-size));
+    const height=rows.reduce((n,p)=>n+p.length*size*1.36+size*.40,0);
+    if(height<=c.height-bodyTop-8)break;
+    size-=2;
+  }while(size>16);
+  ctx.fillStyle=dark?'#3c2b20':'#fff0cf';ctx.textBaseline='top';
+  let baseline=bodyTop;
+  for(const paragraph of rows){
+    for(const row of paragraph){ctx.fillText(row,mx,baseline,available);baseline+=size*1.36;}
+    baseline+=size*.40;
+  }
   const p=group(g,x,y,z,yaw);
   plane(p,0,0,0,w,h,new T.MeshBasicMaterial({map:texture(c),transparent:true,depthWrite:false,alphaTest:.015,polygonOffset:true,polygonOffsetFactor:-1}));
   return p;
@@ -599,10 +743,10 @@ function wallTimeline(g,x,z,yaw) {
 }
 function frame(g,id,x,y,z,yaw,w,h,highlight=false,imageWidth=w-.11,imageHeight=h-.11) {
   const p=group(g,x,y,z,yaw), border=highlight?.087:.045;
-  box(p,0,0,0,w+border*2,h+border*2,.085,trim);
-  box(p,0,0,.05,w+border,h+border,.043,gold);
-  box(p,0,0,.075,w,h,.025,matte(0xc5b591));
-  photo(p,id,0,0,.091,imageWidth,imageHeight);
+  box(p,0,0,.045,w+border*2,h+border*2,.085,trim);
+  box(p,0,0,.092,w+border,h+border,.043,gold);
+  box(p,0,0,.118,w,h,.025,matte(0xc5b591));
+  photo(p,id,0,0,.133,imageWidth,imageHeight);
   const item=exhibits[id-1];
   panelSign(p,0,-h/2-.16,.012,0,Math.min(1.12,w+.14),.135,[item.name,item.date],true);
   if(highlight) {
@@ -618,12 +762,11 @@ function galleryCase(g,id,x,z,yaw,w=.95,d=.76) {
   box(display,0,0,0,w*.91,d*.85,.035,matte(0x262622));
   const [imageWidth,imageHeight]={6:[w*.86,d*.80],7:[.18,.133],8:[.291,.445],9:[.60,.42],10:[.055,.088],11:[.126,.134],16:[.066,.066]}[id];
   if(id===11)orb(display,0,0,.035,.075,.071,.064,red);
-  const art=id===6?deckPath():id===9?silverPath(1):imagePath(id);
-  photo(display,id,0,0,id===11?.102:.024,imageWidth,imageHeight,art);
+  photo(display,id,0,0,id===11?.102:.024,imageWidth,imageHeight);
   for(const sx of [-1,1])for(const sz of [-1,1])box(p,sx*w/2,1.18,sz*d/2,.022,.46,.022,gold);
   box(p,0,1.42,0,w,.024,d,glass);box(p,0,1.19,d/2,w,.45,.012,glass);
   box(p,-w/2,1.19,0,.012,.45,d,glass);box(p,w/2,1.19,0,.012,.45,d,glass);
-  panelSign(p,0,.76,d/2+.012,0,w*.83,.20,[exhibits[id-1].name,exhibits[id-1].date],true);
+  panelSign(p,0,.76,d/2+.012,0,w*.88,.21,[exhibits[id-1].name,exhibits[id-1].date]);
   return p;
 }
 function curvedLeg(g,x,z,h,m,mirror=1) {
@@ -711,8 +854,7 @@ function hearth(g,x,z,yaw) {
 }
 function wall(g,colliders,room,side,open) {
   const {x,z,accent}=room;
-  const layout={north:[x,z-3,0,8],south:[x,z+3,Math.PI,8],east:[x+4,z,-Math.PI/2,6],west:[x-4,z,Math.PI/2,6]};
-  const [wx,wz,yaw,length]=layout[side],p=group(g,wx,0,wz,yaw);
+  const {dx,dz,yaw,length}=wallSides[side],wx=x+dx,wz=z+dz,p=group(g,wx,0,wz,yaw);
   const plaster=matte(room.wall),panel=matte(new T.Color(room.wall).multiplyScalar(.64).getHex()),molding=matte(accent);
   function run(mid,w){
     // Each room supplies its own inward face. Shared walls must not extend
@@ -739,7 +881,7 @@ function wall(g,colliders,room,side,open) {
   }
   box(p,0,2.64,.057,2.39,.14,.27,trim);box(p,0,2.57,.176,2.12,.027,.044,gold);
   box(p,0,.018,.03,2.14,.035,.20,gold);
-  if(open.to>open.from)panelSign(p,0,2.98,.026,0,1.22,.22,[rooms[open.to].name],true);
+  if(open.to>open.from)panelSign(p,0,2.96,.012,0,1.48,.20,[rooms[open.to].name]);
 }
 
 function buildAvatar(holder,outfit) {
@@ -789,6 +931,14 @@ function seatedPose(avatar,seated) {
 }
 
 const doors=[{east:1},{west:0,east:2},{west:1,north:3},{south:2,west:4},{east:3,west:5},{east:4}];
+const wallSides={north:{dx:0,dz:-3,yaw:0,length:8},south:{dx:0,dz:3,yaw:Math.PI,length:8},east:{dx:4,dz:0,yaw:-Math.PI/2,length:6},west:{dx:-4,dz:0,yaw:Math.PI/2,length:6}};
+function guidePlacement(index,side,offset,requestedWidth){
+  const {x,z}=rooms[index],{dx,dz,yaw,length}=wallSides[side];
+  const end=length/2-.23,opening=side in doors[index],doorEdge=1.32;
+  const left=opening&&offset>=0?doorEdge:-end,right=opening&&offset<0?-doorEdge:end;
+  const width=Math.min(requestedWidth,right-left),center=T.MathUtils.clamp(offset,left+width/2,right-width/2);
+  return {x:x+dx+Math.cos(yaw)*center+Math.sin(yaw)*.023,z:z+dz-Math.sin(yaw)*center+Math.cos(yaw)*.023,yaw,width,center,left,right};
+}
 const spawn=[[-1.75,.58,-Math.PI/2],[6.51,.72,-Math.PI/2],[14.03,.47,-Math.PI/2],[16.35,-4.52,0],[9.79,-5.35,Math.PI/2],[1.97,-5.42,Math.PI/2]];
 
 function createMuseum(container,onState,onPick=()=>{}) {
@@ -821,13 +971,13 @@ function createMuseum(container,onState,onPick=()=>{}) {
     if(index!==2)rug(architecture,x,z,5.0,3.4,index===1?rugs.rust:index===4?rugs.plum:rugs.green);
   });
 
-  panelSign(architecture,-3.98,1.58,.42,Math.PI/2,.73,.20,['更衣处'],true);
+  panelSign(architecture,-3.98,1.58,.42,Math.PI/2,.73,.20,['更衣处']);
   chair(architecture,-3.22,-1.07,Math.PI/2,{wide:true});addCollider(-3.22,-1.07,.32,.85);
   sconce(architecture,2.62,-2.91,0);sconce(architecture,-3.46,-2.91,0);
   spot(0,'wardrobe',0,-2.9,.5,'换装',[ -3.85,1.62,.42,.55]);
 
   hearth(architecture,8.5,-2.83,0);addCollider(8.5,-2.63,.91,.68);
-  panelSign(architecture,8.5,2.32,-2.98,0,1.48,.21,['韦普兰克家庭客厅','纽约 · 18 世纪后半叶'],true);
+  panelSign(architecture,8.5,2.24,-2.98,0,1.76,.30,['韦普兰克家庭客厅','纽约 · 18 世纪后半叶']);
   sconce(architecture,6.87,-2.88,0);sconce(architecture,10.1,-2.88,0);
   cardTable(architecture,8.08,-.44,.02);addCollider(8.08,-.44,.53,.53);
   chair(architecture,7.06,-.49,Math.PI/2);addCollider(7.06,-.49,.29,.32);
@@ -847,7 +997,7 @@ function createMuseum(container,onState,onPick=()=>{}) {
     spot(2,'art',id,x+Math.sin(yaw)*reach,z+Math.cos(yaw)*reach,exhibits[id-1].name,[x,1.21,z,id===9?.57:.45]);
   });
   cardTable(architecture,18.17,2.19,0,{game:true});addCollider(18.17,2.19,.86,.54);
-  panelSign(architecture,18.37,1.76,2.98,Math.PI,.99,.18,['翻牌辨花色','复制牌体验'],true);
+  panelSign(architecture,18.37,1.76,2.98,Math.PI,1.03,.24,['翻牌辨花色','复制牌体验']);
   spot(2,'memory',0,18.10,1.43,'翻牌辨花色',[18.17,.78,2.19,.49]);
   spot(2,'timeline',0,15.58,1.47,'纸牌时间轴',[15.64,1.98,2.97,.60]);
   box(architecture,15.13,.68,2.02,1.02,.08,.60,warmWood);
@@ -885,19 +1035,29 @@ function createMuseum(container,onState,onPick=()=>{}) {
     spot(4,'art',id,x,z+Math.cos(yaw)*.91,exhibits[id-1].name,[x,y,z,Math.max(.32,Math.max(w,h)*.49)]);
   });
 
-  panelSign(architecture,2.01,1.75,-8.98,0,1.03,.22,['Cassino','与亨利对局'],true);
+  panelSign(architecture,3.978,1.65,-7.93,-Math.PI/2,1.18,.26,['Cassino 体验桌','从练习回合开始']);
   cardTable(architecture,-.89,-6.25,0,{game:true});addCollider(-.89,-6.25,.86,.54);
   chair(architecture,-.89,-7.16,0);addCollider(-.89,-7.16,.30,.32);
   chair(architecture,-.89,-5.35,Math.PI);addCollider(-.89,-5.35,.30,.32);
+  chair(architecture,2.54,-8.34,0,{wide:true});addCollider(2.54,-8.34,.86,.31);
   sconce(architecture,-3.86,-7.19,Math.PI/2);sconce(architecture,-3.86,-4.80,Math.PI/2);
   spot(5,'cassino',0,.42,-6.21,'和亨利打 Cassino',[-.89,.83,-6.13,.61]);
+  wallCopy(architecture,0,2.57,-3.024,Math.PI,5.9,.50,'回看展览','一局牌的四个侧面',[]);
+  const reprise=[[1,2.49],[9,.83],[13,-.83],[19,-2.49]];
+  for(const [id,x] of reprise){
+    frame(architecture,id,x,1.67,-3.025,Math.PI,1.01,.63,false,.83,.49);
+    spot(5,'art',id,x,-3.86,exhibits[id-1].name,[x,1.66,-3.20,.45]);
+  }
 
-  const guides=[[-.62,-2.976,0,4.45,1.74], [8.90,2.974,Math.PI,4.15,1.45], [13.96,-2.976,0,2.86,1.26], [18.57,-3.024,Math.PI,2.44,1.19], [10.11,-3.024,Math.PI,2.73,1.25], [-1.21,-8.976,0,3.44,1.48]];
-  guides.forEach(([x,z,yaw,w,h],i)=>{
-    const note=routeNotes[i],height=i===2?2.24:2.08;
-    const lines=i===3?['先找牌桌上的玩家，再看房间边缘。','闲暇与服务劳动，发生在同一间客厅。']:note.lines;
-    wallCopy(architecture,x,height,z,yaw,w,h,i===0?'15 世纪末至 19 世纪初':`${rooms[i].stage}　${note.title}`,i===0?'一局之间':rooms[i].name,lines);
-    spot(i,'room',i,x+Math.sin(yaw)*1.03,z+Math.cos(yaw)*1.03,'读本厅导言',[x,height-.095,z,.54]);
+  const guides=[['north',-.62,4.45,1.74,2.17],['south',-.90,4.15,1.54,2.10],['north',-2.53,2.52,1.43,2.17],['south',-2.57,2.52,1.40,2.12],['south',-2.11,2.73,1.42,2.12],['north',-.05,6.52,1.96,1.99]];
+  guides.forEach(([side,offset,w,h,height],i)=>{
+    const {x,z,yaw,width}=guidePlacement(i,side,offset,w);
+    const note=routeNotes[i];
+    const paragraphs=i===5?closingText:i===3?['先找牌桌上的玩家，再看看房间边缘。闲暇与服务劳动，发生在同一间客厅。']:[note.lines.join('')];
+    const kicker=i===0?'15 世纪末至 19 世纪初':i===5?'尾厅 · 展览结语':`${rooms[i].stage}　${note.title}`;
+    const title=i===0?'一局之间':i===5?'一局之后，再看牌桌旁的人':rooms[i].name;
+    wallCopy(architecture,x,height,z,yaw,width,h,kicker,title,paragraphs);
+    spot(i,'room',i,x+Math.sin(yaw)*1.03,z+Math.cos(yaw)*1.03,i===5?'读展览结语':'读本厅导言',[x,height-.095,z,i===5?1.1:.54]);
   });
   characters.forEach((person,id)=>{
     const actor=buildAvatar(people,outfits[person.outfit]);
@@ -1119,9 +1279,9 @@ function outfitPreviews(elements){
   render.dispose();render.forceContextLoss();
 }
 
-return {buildAvatar,createMuseum,outfitPreviews};
+return {buildAvatar,guidePlacement,createMuseum,outfitPreviews};
 })();
-const {rooms,outfits,exhibits,imagePath,metLink,periodRoom,routeNotes,characters}=Exhibition;
+const {rooms,outfits,exhibits,metLink,periodRoom,routeNotes,characters,closingText,museumOriginal,exhibitPreview,loadExhibitImage}=Exhibition;
 const {memoryGame,cassinoGame}=Games;
 const {inspectDeck,mountImageInspector}=Inspect;
 
@@ -1247,14 +1407,14 @@ function catalog(){
 }
 function tile(item,action){
   const b=button('',action,'art-tile');
-  b.innerHTML=`<img alt="" loading="lazy" src="${imagePath(item.id)}"><b>${item.name}</b><small>${item.date} · ${item.accession}</small>`;
+  b.innerHTML=`<img alt="" loading="lazy" src="${exhibitPreview(item.id)}"><b>${item.name}</b><small>${item.date} · ${item.accession}</small>`;
   const img=b.querySelector('img');img.addEventListener('error',()=>{const backup=document.createElement('span');backup.className='tile-fallback';backup.textContent='♠';img.replaceWith(backup);});
   return b;
 }
 function art(id,back){
   const item=exhibits[id-1];examined.add(id);
   show(`${rooms[item.room].stage} · ${rooms[item.room].name}`,item.name,'art');
-  body.innerHTML=`<div class="art-grid"><section class="image-inspector" aria-label="放大看原图"></section><div><p class="lead" lang="en">${item.en}</p><p>${item.story}</p><dl class="meta"><dt>年代</dt><dd>${item.date}</dd><dt>地区</dt><dd>${item.place}</dd><dt>材质</dt><dd>${item.material}</dd><dt>尺寸</dt><dd>${item.size}</dd><dt>馆藏编号</dt><dd>${item.accession}</dd></dl><p><a href="${metLink(item)}" target="_blank" rel="noopener">打开大都会馆藏原页</a></p><div class="panel-actions"></div></div></div>`;
+  body.innerHTML=`<div class="art-grid"><section class="image-inspector" aria-label="放大看原图"></section><div><p class="lead" lang="en">${item.en}</p><p>${item.story}</p><dl class="meta"><dt>年代</dt><dd>${item.date}</dd><dt>地区</dt><dd>${item.place}</dd><dt>材质</dt><dd>${item.material}</dd><dt>尺寸</dt><dd>${item.size}</dd><dt>馆藏编号</dt><dd>${item.accession}</dd></dl><p><a href="${museumOriginal(id)}" target="_blank" rel="noopener">打开馆方大图</a>　<a href="${metLink(item)}" target="_blank" rel="noopener">馆藏原页</a></p><div class="panel-actions"></div></div></div>`;
   mountImageInspector(body.querySelector('.image-inspector'),item);
   const actions=body.querySelector('.panel-actions');
   if(id===6)actions.append(button('拿起整套牌，逐张翻看',deck,'gold'),button('玩花色配对',memory));
@@ -1268,7 +1428,8 @@ function art(id,back){
 function roomPanel(index){
   const room=rooms[index],note=routeNotes[index],items=exhibits.filter(item=>item.room===index);
   show(room.stage,room.name,'room');
-  body.innerHTML=`<h3 class="room-essay">${note.title}</h3><p class="lead">${room.intro}</p><p class="route-transition">${note.next}</p>${index===1?`<p><a href="${periodRoom}" target="_blank" rel="noopener">查看大都会的韦普兰克历史房间</a></p>`:''}<div class="panel-actions"></div>`;
+  const essay=index===5?`<h3 class="room-essay">一局之后，再看牌桌旁的人</h3>${closingText.map(text=>`<p>${text}</p>`).join('')}`:`<h3 class="room-essay">${note.title}</h3><p class="lead">${room.intro}</p>`;
+  body.innerHTML=`${essay}<p class="route-transition">${note.next}</p>${index===1?`<p><a href="${periodRoom}" target="_blank" rel="noopener">查看大都会的韦普兰克历史房间</a></p>`:''}<div class="panel-actions"></div>`;
   if(items.length){
     const grid=document.createElement('div');grid.className='catalog-grid';
     for(const item of items)grid.append(tile(item,()=>art(item.id,()=>roomPanel(index))));
@@ -1301,7 +1462,8 @@ function timeline(start=6){
   });
   function select(item){
     nodes.forEach((b,i)=>b.setAttribute('aria-pressed',String(entries[i].id===item.id)));
-    preview.innerHTML=`<img src="${imagePath(item.id)}" alt="${item.name}，馆藏图像"><h3>${item.name}</h3><p>${item.story}</p>`;
+    preview.innerHTML=`<img alt="${item.name}，馆藏图像"><h3>${item.name}</h3><p>${item.story}</p>`;
+    loadExhibitImage(preview.querySelector('img'),item.id);
     preview.append(button('查看藏品',()=>art(item.id,()=>timeline(item.id)),'gold'));
   }
   select(entries.find(item=>item.id===start)??entries[0]);
