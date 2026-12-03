@@ -715,7 +715,9 @@ function wall(g,colliders,room,side,open) {
   const [wx,wz,yaw,length]=layout[side],p=group(g,wx,0,wz,yaw);
   const plaster=matte(room.wall),panel=matte(new T.Color(room.wall).multiplyScalar(.64).getHex()),molding=matte(accent);
   function run(mid,w){
-    box(p,mid,1.65,-.061,w,3.3,.12,plaster);box(p,mid,.45,.017,w,.87,.048,panel);
+    // Each room supplies its own inward face. Shared walls must not extend
+    // into the neighboring room and hide that room's lettering or frames.
+    plane(p,mid,1.65,.001,w,3.3,plaster);box(p,mid,.45,.017,w,.87,.048,panel);
     box(p,mid,.08,.049,w,.12,.046,trim);box(p,mid,.9,.06,w,.051,.052,molding);box(p,mid,3.11,.063,w,.09,.09,trim);box(p,mid,3.18,.069,w,.036,.086,molding);
     const panes=Math.max(1,Math.round(w/1.32));
     for(let i=0;i<panes;i++){
@@ -730,7 +732,7 @@ function wall(g,colliders,room,side,open) {
   if(!open){run(0,length);return;}
   const halfDoor=1.10,sideLength=length/2-halfDoor;
   run(-(halfDoor+sideLength/2),sideLength);run(halfDoor+sideLength/2,sideLength);
-  box(p,0,2.97,-.052,2.25,.65,.13,plaster);
+  plane(p,0,2.97,.001,2.25,.65,plaster);
   for(const sx of [-1,1]){
     box(p,sx*1.10,1.30,.04,.125,2.6,.23,trim);box(p,sx*1.045,1.29,.152,.030,2.58,.037,gold);
     box(p,sx*1.14,.12,.085,.19,.24,.23,trim);
@@ -913,12 +915,12 @@ function createMuseum(container,onState,onPick=()=>{}) {
   });
 
   let active=false,avatar=null,yaw=0,pitch=.24,room=0,near=null,paused=false,focusTime=performance.now(),zoom=2.75,walk=0;
-  let seated=null,tableOpen=false,yawGoal=0,pitchGoal=.24;
+  let seated=null,tableOpen=false,yawGoal=0,pitchGoal=.24,softOrbit=false,lockPending=false;
   const pos=v(0,0,0),keys=new Set(),visited=new Set([0]);
   const blocked=(x,z,margin)=>colliders.some(c=>Math.abs(c.x-x)<c.w+margin&&Math.abs(c.z-z)<c.d+margin);
   const pickRoom=()=>rooms.findIndex(r=>Math.abs(r.x-pos.x)<4.003&&Math.abs(r.z-pos.z)<3.003);
   function locked(){return document.pointerLockElement===surface;}
-  function state(){onState({room,near,visited:new Set(visited),x:pos.x,z:pos.z,seated:Boolean(seated),tableOpen,lookLocked:locked()});}
+  function state(){onState({room,near,visited:new Set(visited),x:pos.x,z:pos.z,seated:Boolean(seated),tableOpen,lookLocked:locked(),softOrbit});}
   function outfit(index){
     const facing=avatar?.mesh.rotation.y??yaw+Math.PI;
     if(avatar)people.remove(avatar.mesh);
@@ -984,7 +986,11 @@ function createMuseum(container,onState,onPick=()=>{}) {
     yawGoal-=T.MathUtils.clamp(dx,-52,52)*.0042;
     pitchGoal=T.MathUtils.clamp(pitchGoal+T.MathUtils.clamp(dy,-42,42)*.0031,-.16,.55);
   }
-  function releaseLook(){if(locked())document.exitPointerLock?.();}
+  function releaseLook(){
+    lockPending=false;
+    if(locked())document.exitPointerLock?.();
+    if(softOrbit){softOrbit=false;state();}
+  }
   function centerView(){
     if(!avatar)return;
     const target=avatar.mesh.rotation.y-Math.PI;
@@ -992,12 +998,16 @@ function createMuseum(container,onState,onPick=()=>{}) {
   }
   function toggleLook(){
     if(!active||paused)return false;
-    if(locked()){releaseLook();return true;}
-    if(typeof surface.requestPointerLock!=='function')return false;
-    try{Promise.resolve(surface.requestPointerLock()).catch(()=>state());return true;}
-    catch{return false;}
+    if(locked()||softOrbit||lockPending){releaseLook();return true;}
+    lockPending=true;
+    if(typeof surface.requestPointerLock!=='function'){fallbackOrbit();return true;}
+    try{Promise.resolve(surface.requestPointerLock()).catch(fallbackOrbit);}
+    catch{fallbackOrbit();}
+    return true;
   }
-  document.addEventListener('pointerlockchange',()=>{pointer=null;keys.clear();if(active)state();});
+  function fallbackOrbit(){if(lockPending){lockPending=false;softOrbit=true;state();}}
+  document.addEventListener('pointerlockerror',fallbackOrbit);
+  document.addEventListener('pointerlockchange',()=>{pointer=null;keys.clear();lockPending=false;if(locked()&&paused)releaseLook();if(active)state();});
   document.addEventListener('mousemove',event=>{if(active&&!paused&&locked())aim(event.movementX,event.movementY);});
   surface.addEventListener('contextmenu',event=>{if(active)event.preventDefault();});
   surface.addEventListener('pointerdown',e=>{
@@ -1010,7 +1020,10 @@ function createMuseum(container,onState,onPick=()=>{}) {
     if(pointer?.turn&&pointer.id===e.pointerId){
       const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
       if(pointer.moved||Math.hypot(dx,dy)>4){aim(dx,dy);pointer.moved=true;pointer.x=e.clientX;pointer.y=e.clientY;}
-    }else if(e.pointerType==='mouse')surface.classList?.toggle('can-pick',Boolean(pick(e)));
+    }else if(e.pointerType==='mouse'){
+      if(softOrbit)aim(e.movementX,e.movementY);
+      surface.classList?.toggle('can-pick',Boolean(pick(e)));
+    }
   });
   surface.addEventListener('pointerup',e=>{if(pointer?.selection&&pointer.id===e.pointerId&&!pointer.moved)onPick(pointer.selection);pointer=null;});
   for(const name of ['pointercancel','lostpointercapture','pointerleave'])surface.addEventListener(name,()=>{pointer=null;});
@@ -1087,7 +1100,7 @@ function createMuseum(container,onState,onPick=()=>{}) {
   return {
     enter(i){if(!active){active=true;outfit(i);jump(0);}else outfit(i);},jump,outfit,sit,stand,
     toggleTable(){if(!active)return null;if(room!==1)jump(1);tableOpen=!tableOpen;pos.set(5.75,0,1.06);yaw=yawGoal=Math.PI;pitch=pitchGoal=.38;seated=null;avatar.mesh.position.copy(pos);avatar.mesh.rotation.y=0;seatedPose(avatar,false);cameraPosition(true);state();return tableOpen;},
-    toggleLook,centerView,
+    toggleLook,centerView,releaseLook,
     pause(flag){paused=flag;keys.clear();pointer=null;if(paused)releaseLook();},key(name,down){if(down)keys.add(name);else keys.delete(name);}
   };
 }
@@ -1139,7 +1152,8 @@ function mapMarkup(compact){
 function update(state){
   tour=state;const r=rooms[tour.room],note=routeNotes[tour.room];
   $('#room-stage').textContent=r.stage;$('#room-name').textContent=r.name;$('#room-note').textContent=note.title;
-  const lookControl=$('#look-control');lookControl.setAttribute('aria-pressed',String(Boolean(state.lookLocked)));lookControl.textContent=state.lookLocked?'Esc 退出环视':'V 环视';
+  const looking=Boolean(state.lookLocked||state.softOrbit),lookControl=$('#look-control');
+  lookControl.setAttribute('aria-pressed',String(looking));lookControl.textContent=looking?'Esc 退出环视':'V 环视';
   $('#aim-reticle').hidden=!state.lookLocked;
   $('#minimap').innerHTML=mapMarkup(true);
   const next=$('#next-room');next.textContent=tour.room<5?'下一站':'参观总结';next.setAttribute('aria-label',tour.room<5?`前往${rooms[tour.room+1].name}`:'打开参观总结');
@@ -1345,7 +1359,7 @@ document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',(
 $('#start').addEventListener('click',()=>{pendingDestination=0;wardrobe();});
 $('#next-room').addEventListener('click',()=>tour.room<5?go(tour.room+1):summary());
 $('#room-label').addEventListener('click',()=>roomPanel(tour.room));
-function toggleLook(){if(world&&!world.toggleLook())announce('按住右键即可旋转镜头，按 C 回到角色身后。');}
+function toggleLook(){world?.toggleLook();}
 $('#look-control').addEventListener('click',toggleLook);
 const mapKey={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d',r:'e-rotate'};
 const movements=['w','a','s','d','shift','q','e-rotate'];
@@ -1354,6 +1368,7 @@ window.addEventListener('keydown',event=>{
   const pressed=event.key.toLowerCase(),key=mapKey[pressed]??pressed;
   if(key==='e'&&!event.repeat){event.preventDefault();activate(tour.near);}
   if(key==='v'&&!event.repeat){event.preventDefault();toggleLook();}
+  if(key==='escape'&&!event.repeat)world?.releaseLook();
   if(key==='c'&&!event.repeat){event.preventDefault();world?.centerView();}
   if(key===' '&&tour.seated&&!event.repeat){event.preventDefault();world?.stand();}
   if(movements.includes(key)){event.preventDefault();world?.key(key,true);}
