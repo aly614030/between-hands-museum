@@ -40,6 +40,7 @@ dialog{margin:auto;background:#20241eee;color:var(--ink);border:1px solid #d2ad6
 .held-card.magnified{transform:scale(1.21);cursor:zoom-out}.held-card img{position:absolute;max-width:none;max-height:none;pointer-events:none}.deck-count{margin:0!important;color:#f6deb0!important}
 .suit-tabs,.deck-ranks{display:flex;flex-wrap:wrap;gap:6px;margin:3px 0 14px}.suit-tab[aria-pressed=true],.rank-tab[aria-pressed=true]{border-color:var(--gold);color:#211a10;background:var(--gold)}.rank-tab{min-width:31px;padding:6px 8px;font-variant-numeric:tabular-nums}.deck-source{font-size:13px;margin-top:12px!important}
 .character-role{color:var(--gold)!important}.visitor-role{margin-top:16px;padding:12px 15px;border:1px solid var(--line);border-radius:5px;background:#181e17}.visitor-role strong{color:var(--gold)}.visitor-role p{margin:4px 0 0!important}
+.room-people{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:15px}.room-people span{font-size:14px;color:var(--muted)}
 [data-panel=character]{max-width:650px}[data-panel=character] blockquote{font:500 clamp(18px,2.3vw,25px)/1.75 var(--serif);margin:10px 0;padding:4px 0 4px 17px;border-left:2px solid var(--gold)}
 @media(pointer:coarse),(max-width:700px){#room-intro{bottom:116px;left:14px;max-width:min(318px,calc(100vw - 28px))}#room-intro button{padding:10px 12px}#room-intro strong{font-size:17px}#room-intro span{font-size:13px}.bottom-hud #desktop-help{display:none}}
 @media(max-width:700px){.topbar{padding:12px 13px}.room-label,#minimap{top:65px}#minimap{width:94px}.deck-layout{grid-template-columns:1fr;gap:13px}.deck-mat{min-height:235px;padding:9px;gap:7px}.held-card{width:91px}.deck-controls .panel-actions{margin-top:6px}.image-stage{height:min(42dvh,330px)}.art-grid{gap:8px}.room-essay{font-size:21px}}
@@ -457,6 +458,16 @@ function floorTexture(dark) {
   }
   return texture(c);
 }
+function furnitureGrain() {
+  const c=canvas(384,384),ctx=c.getContext('2d'),r=seeded(39);
+  ctx.fillStyle='#e9bb92';ctx.fillRect(0,0,384,384);
+  for(let i=0;i<240;i++){
+    const y=r()*384,flow=r()*15;
+    ctx.strokeStyle=r()>.65?'#73502942':'#a271493b';ctx.lineWidth=.4+r()*.9;
+    ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(100,y-flow,260,y+flow,384,y+3);ctx.stroke();
+  }
+  return texture(c);
+}
 function wovenTexture(main, border, detail) {
   const c=canvas(512,400),q=c.getContext('2d'),r=seeded(152);
   q.fillStyle=main;q.fillRect(0,0,512,400);
@@ -492,7 +503,11 @@ function shadow(g,x,z,w,d) {
   o.rotation.x=-Math.PI/2;
 }
 
-const gold=matte(0xb9995b,.38,.38), trim=matte(0x624125), darkWood=matte(woodColors[1]), warmWood=matte(woodColors[0]), woodEdge=matte(woodColors[2]);
+const grain=furnitureGrain();
+const gold=matte(0xb9995b,.38,.38),trim=matte(0x624125);
+const darkWood=new T.MeshStandardMaterial({color:woodColors[1],map:grain,roughness:.55});
+const warmWood=new T.MeshStandardMaterial({color:woodColors[0],map:grain,roughness:.43});
+const woodEdge=new T.MeshStandardMaterial({color:woodColors[2],map:grain,roughness:.46});
 const cream=matte(0xd5c4a0), velvet=matte(0x3f5648), red=matte(0x652e36);
 const lampMaterial=new T.MeshBasicMaterial({color:0xffdb98});
 const photoLoader=new T.TextureLoader();
@@ -514,12 +529,12 @@ function panelSign(g,x,y,z,yaw,w,h,lines,small=false) {
   box(p,0,0,0,w+.07,h+.07,.07,trim);plane(p,0,0,.038,w,h,inscription(lines,{small}));
   return p;
 }
-function frame(g,id,x,y,z,yaw,w,h,highlight=false) {
+function frame(g,id,x,y,z,yaw,w,h,highlight=false,imageWidth=w-.11,imageHeight=h-.11) {
   const p=group(g,x,y,z,yaw), border=highlight?.087:.045;
   box(p,0,0,0,w+border*2,h+border*2,.085,trim);
   box(p,0,0,.05,w+border,h+border,.043,gold);
   box(p,0,0,.075,w,h,.025,matte(0xc5b591));
-  photo(p,id,0,0,.091,w-.11,h-.11);
+  photo(p,id,0,0,.091,imageWidth,imageHeight);
   const item=exhibits[id-1];
   panelSign(p,0,-h/2-.19,.04,0,Math.min(1.05,w),.19,[item.name,item.date],true);
   if(highlight) {
@@ -533,7 +548,9 @@ function galleryCase(g,id,x,z,yaw,w=.95,d=.76) {
   box(p,0,.91,0,w+.05,.06,d+.05,gold);box(p,0,.95,0,w,.045,d,matte(0x53463b));
   const display=group(p,0,1.125,-.035,-0.0);display.rotation.x=-.86;
   box(display,0,0,0,w*.91,d*.85,.035,matte(0x262622));
-  photo(display,id,0,0,.024,w*.85,d*.80,id===6?deckPath():imagePath(id));
+  const [imageWidth,imageHeight]={6:[w*.86,d*.80],7:[.18,.133],8:[.291,.445],9:[.60,.42],10:[.055,.088],11:[.126,.134]}[id];
+  if(id===11)orb(display,0,0,.035,.075,.071,.064,red);
+  photo(display,id,0,0,id===11?.102:.024,imageWidth,imageHeight,id===6?deckPath():imagePath(id));
   for(const sx of [-1,1])for(const sz of [-1,1])box(p,sx*w/2,1.18,sz*d/2,.022,.46,.022,gold);
   box(p,0,1.42,0,w,.024,d,glass);box(p,0,1.19,d/2,w,.45,.012,glass);
   box(p,-w/2,1.19,0,.012,.45,d,glass);box(p,w/2,1.19,0,.012,.45,d,glass);
@@ -639,7 +656,7 @@ function wall(g,colliders,room,side,open) {
     }
     const mx=wx+Math.cos(yaw)*mid,mz=wz-Math.sin(yaw)*mid;
     const horizontal=Math.abs(Math.cos(yaw)),depthwise=Math.abs(Math.sin(yaw));
-    colliders.push({x:mx,z:mz,w:horizontal*w/2+depthwise*.065,d:depthwise*w/2+horizontal*.065});
+    colliders.push({x:mx,z:mz,w:horizontal*w/2+depthwise*.065,d:depthwise*w/2+horizontal*.065,wall:true});
   }
   if(!open){run(0,length);return;}
   const halfDoor=1.10,sideLength=length/2-halfDoor;
@@ -701,7 +718,7 @@ function seatedPose(avatar,seated) {
 }
 
 const doors=[{east:1},{west:0,east:2},{west:1,north:3},{south:2,west:4},{east:3,west:5},{east:4}];
-const spawn=[[-1.75,.58,-Math.PI/2],[5.35,.69,-Math.PI/2],[13.15,.7,-Math.PI/2],[16.6,-4.0,0],[10.6,-5.35,Math.PI/2],[2.63,-5.32,Math.PI/2]];
+const spawn=[[-1.75,.58,-Math.PI/2],[6.51,.72,-Math.PI/2],[14.03,.47,-Math.PI/2],[16.35,-4.52,0],[9.79,-5.35,Math.PI/2],[1.97,-5.42,Math.PI/2]];
 
 function createMuseum(container,onState,onPick=()=>{}) {
   const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -765,18 +782,18 @@ function createMuseum(container,onState,onPick=()=>{}) {
   spot(2,'timeline',0,16.19,1.95,'纸牌时间轴',[16.03,2,2.78,.58]);
 
   panelSign(architecture,16.0,2.70,-8.85,0,2.60,.46,['谁坐在牌桌旁','先看牌桌，再看看四周'],true);
-  const portraits=[[12,13.55,1.64,-8.82,0,1.14,1.40],[13,16.0,1.67,-8.80,0,2.27,1.58],[14,19.82,1.72,-7.12,-Math.PI/2,1.48,1.01],[15,19.82,1.68,-5.17,-Math.PI/2,1.28,1.38],[16,12.18,1.63,-7.52,Math.PI/2,.68,.68]];
-  portraits.forEach(([id,x,y,z,yaw,w,h])=>{
-    frame(architecture,id,x,y,z,yaw,w,h,id===13);
-    spot(3,'art',id,x+Math.sin(yaw)*.91,z+Math.cos(yaw)*.91,exhibits[id-1].name,[x,y,z,Math.max(w,h)*.43]);
+  const portraits=[[12,14.0,1.60,-8.82,0,.83,.95,.584,.686],[13,16.0,1.61,-8.80,0,1.32,1.13,.984,.791],[14,19.82,1.61,-7.10,-Math.PI/2,.65,.46,.335,.208],[15,19.82,1.57,-5.50,-Math.PI/2,.47,.53,.186,.228],[16,12.18,1.54,-7.22,Math.PI/2,.36,.36,.066,.066]];
+  portraits.forEach(([id,x,y,z,yaw,w,h,iw,ih])=>{
+    frame(architecture,id,x,y,z,yaw,w,h,id===13,iw,ih);
+    spot(3,'art',id,x+Math.sin(yaw)*.91,z+Math.cos(yaw)*.91,exhibits[id-1].name,[x,y,z,Math.max(.32,Math.max(w,h)*.49)]);
   });
   sconce(architecture,14.48,-8.87,0);sconce(architecture,17.55,-8.87,0);
   chair(architecture,17.9,-4.01,-Math.PI/2,{wide:true});addCollider(17.9,-4.01,.35,.87);
 
-  const prints=[[17,10.41,1.67,-8.81,0,1.27,.91],[18,7.98,1.65,-8.82,0,1.42,1.0],[19,7.62,1.62,-3.18,Math.PI,2.03,1.42],[20,5.03,1.65,-8.81,0,1.03,1.25]];
-  prints.forEach(([id,x,y,z,yaw,w,h])=>{
-    frame(architecture,id,x,y,z,yaw,w,h,id===19);
-    spot(4,'art',id,x,z+Math.cos(yaw)*.91,exhibits[id-1].name,[x,y,z,Math.max(w,h)*.43]);
+  const prints=[[17,10.41,1.54,-8.81,0,.58,.48,.273,.211],[18,7.98,1.56,-8.82,0,.69,.58,.394,.29],[19,7.62,1.57,-3.18,Math.PI,.80,.66,.385,.307],[20,5.03,1.62,-8.81,0,.61,.75,.29,.425]];
+  prints.forEach(([id,x,y,z,yaw,w,h,iw,ih])=>{
+    frame(architecture,id,x,y,z,yaw,w,h,id===19,iw,ih);
+    spot(4,'art',id,x,z+Math.cos(yaw)*.91,exhibits[id-1].name,[x,y,z,Math.max(.32,Math.max(w,h)*.49)]);
   });
   panelSign(architecture,10.45,2.01,-3.14,Math.PI,1.52,.65,['娱乐之外','输赢 · 欺诈 · 讽刺']);
 
@@ -840,9 +857,17 @@ function createMuseum(container,onState,onPick=()=>{}) {
   function cameraPosition(immediate=false){
     const dx=Math.sin(yaw),dz=Math.cos(yaw);
     let distance=seated?1.40:zoom;
-    for(let step=seated?.65:.35;step<=distance;step+=.16){if(blocked(pos.x+dx*step,pos.z+dz*step,.11)){distance=Math.max(.24,step-.19);break;}}
-    viewFrom.set(pos.x+dx*distance,(seated?1.27:1.56)+Math.sin(pitch)*distance,pos.z+dz*distance);
-    if(immediate)camera.position.copy(viewFrom);else camera.position.lerp(viewFrom,.23);
+    const roomBounds=rooms[room];
+    for(let step=.25;step<=distance;step+=.13){
+      const x=pos.x+dx*step,z=pos.z+dz*step;
+      if(Math.abs(x-roomBounds.x)>3.82||Math.abs(z-roomBounds.z)>2.82||colliders.some(c=>c.wall&&Math.abs(c.x-x)<c.w+.11&&Math.abs(c.z-z)<c.d+.11)){
+        distance=Math.max(.16,step-.13);break;
+      }
+    }
+    const eyeHeight=seated?1.26:1.63;
+    viewFrom.set(pos.x+dx*distance,Math.max(eyeHeight-.07,eyeHeight+Math.sin(pitch)*distance),pos.z+dz*distance);
+    if(immediate||camera.position.distanceTo(viewFrom)>.95)camera.position.copy(viewFrom);else camera.position.lerp(viewFrom,.28);
+    if(avatar)avatar.mesh.visible=distance>.70;
     lookAt.set(pos.x-dx*.80,(seated?1.03:1.25)-Math.sin(pitch)*.53,pos.z-dz*.80);camera.lookAt(lookAt);
   }
   function resize(){const w=container.clientWidth,h=container.clientHeight;camera.aspect=w/Math.max(h,1);camera.fov=w<h?72:60;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
@@ -1110,8 +1135,15 @@ function roomPanel(index){
     body.insertBefore(grid,body.querySelector('.panel-actions'));
   }
   const actions=body.querySelector('.panel-actions');
+  const people=characters.map((person,id)=>({person,id})).filter(({person})=>person.room===index);
+  if(people.length){
+    const companions=document.createElement('div');companions.className='room-people';
+    const title=document.createElement('span');title.textContent='本厅人物';companions.append(title);
+    for(const {person,id} of people)companions.append(button(person.name,()=>character(id)));
+    body.insertBefore(companions,actions);
+  }
   if(index===0)actions.append(button('更换角色服装',wardrobe));
-  if(index===2)actions.append(button('拿起整套原牌图像',deck,'gold'),button('查看纸牌时间轴',timeline),button('玩花色配对',memory));
+  if(index===2)actions.append(button('逐张翻看整套牌',deck,'gold'),button('查看纸牌时间轴',timeline),button('玩花色配对',memory));
   if(index===5)actions.append(button('和电脑打 Cassino',cassino,'gold'),button('参观总结',summary));
   if(index<5)actions.append(button('前往下一厅',()=>go(index+1)));
 }
